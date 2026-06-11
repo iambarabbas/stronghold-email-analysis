@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stronghold Email Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #1a1a18; padding: 2rem; max-width: 1100px; margin: 0 auto; }
+.page-title { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+.page-sub { font-size: 13px; color: #888; margin-bottom: 1.75rem; }
+.section-title { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: #999; margin: 2rem 0 0.75rem; }
+.metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 0.5rem; }
+.metric { background: #fff; border: 0.5px solid rgba(0,0,0,0.1); border-radius: 10px; padding: 1rem 1.125rem; }
+.metric-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+.metric-value { font-size: 24px; font-weight: 500; line-height: 1.2; }
+.metric-sub { font-size: 12px; color: #888; margin-top: 3px; }
+.metric-sub.warn { color: #c0392b; }
+.metric-sub.good { color: #1D9E75; }
+.card { background: #fff; border: 0.5px solid rgba(0,0,0,0.1); border-radius: 10px; padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+.card-title { font-size: 13px; font-weight: 500; color: #555; margin-bottom: 1rem; }
+.alert-box { border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.alert-warn { background: #fff8f0; border: 1px solid #f5c47e; }
+.alert-warn h3 { font-size: 13px; font-weight: 500; color: #a35c00; margin-bottom: 5px; }
+.alert-warn p { font-size: 13px; color: #7a4500; line-height: 1.65; }
+.alert-info { background: #e6f1fb; border: 1px solid #b5d4f4; }
+.alert-info h3 { font-size: 13px; font-weight: 500; color: #185fa5; margin-bottom: 5px; }
+.alert-info p { font-size: 13px; color: #185fa5; line-height: 1.65; }
+.seg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1rem; }
+.seg-card { background: #fff; border: 0.5px solid rgba(0,0,0,0.1); border-radius: 10px; padding: 1rem 1.125rem; }
+.seg-card.s1 { border-top: 3px solid #1D9E75; }
+.seg-card.s2 { border-top: 3px solid #D85A30; }
+.seg-card.s3 { border-top: 3px solid #378ADD; }
+.seg-name { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; color: #888; margin-bottom: 8px; }
+.seg-stat { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 0.5px solid rgba(0,0,0,0.06); }
+.seg-stat:last-child { border-bottom: none; }
+.seg-val { font-weight: 500; }
+.seg-val.good { color: #1D9E75; }
+.seg-val.warn { color: #D85A30; }
+.seg-val.ok { color: #378ADD; }
+.legend { display: flex; gap: 18px; margin-bottom: 10px; font-size: 12px; color: #555; flex-wrap: wrap; }
+.ld { display: flex; align-items: center; gap: 6px; }
+.lb { width: 24px; height: 3px; border-radius: 2px; display: inline-block; }
+.lb-sq { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.data-table th { text-align: left; font-size: 11px; font-weight: 500; color: #999; text-transform: uppercase; letter-spacing: 0.05em; padding: 0 8px 8px 0; border-bottom: 0.5px solid rgba(0,0,0,0.12); }
+table.data-table td { padding: 7px 8px 7px 0; border-bottom: 0.5px solid rgba(0,0,0,0.06); color: #333; vertical-align: middle; }
+table.data-table tr:last-child td { border-bottom: none; }
+.tag { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 500; }
+.tag-story { background: #e1f5ee; color: #0f6e56; }
+.tag-stats { background: #e6f1fb; color: #185fa5; }
+.tag-video { background: #faeeda; color: #854f0b; }
+.tag-home { background: #f1efe8; color: #5f5e5a; }
+.platform-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1rem; }
+.platform-card { background: #fff; border: 0.5px solid rgba(0,0,0,0.1); border-radius: 10px; padding: 1rem 1.25rem; }
+.platform-card.sq { border-top: 3px solid #e2b53a; }
+.platform-card.mc { border-top: 3px solid #239ab4; }
+.platform-card h4 { font-size: 11px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+.pstat { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 0.5px solid rgba(0,0,0,0.06); }
+.pstat:last-child { border-bottom: none; }
+.pval { font-weight: 500; }
+footer { font-size: 11px; color: #bbb; text-align: center; margin-top: 2.5rem; padding-top: 1rem; border-top: 0.5px solid rgba(0,0,0,0.08); }
+</style>
+</head>
+<body>
+
+<p class="page-title">Stronghold Email Performance Dashboard</p>
+<p class="page-sub">20 Squarespace campaigns (Mar 2024–Apr 2026) + Mailchimp launch send (Jun 5, 2026)</p>
+
+<!-- Mailchimp launch callout -->
+<div class="alert-info" style="margin-bottom:1rem">
+  <h3>📬 First Mailchimp send: June 5, 2026 — 10,271 recipients across 3 segments</h3>
+  <p>The numbers look lower than Squarespace history — that's expected. Two reasons: (1) Mailchimp filters Apple Mail Privacy Protection bot-opens that Squarespace counted as real, and (2) One-Time Donors and Newsletter Only subscribers are newer, colder audiences. Your Recurring Donors performed at 17.1% open / 3.3% click, which is right on track.</p>
+</div>
+
+<!-- Segment breakdown -->
+<p class="section-title">Mailchimp send — June 5, 2026 — by segment</p>
+<div class="seg-grid">
+  <div class="seg-card s1">
+    <div class="seg-name">Recurring Donors</div>
+    <div class="seg-stat"><span>Sent</span><span class="seg-val">~2,561</span></div>
+    <div class="seg-stat"><span>Open rate</span><span class="seg-val good">17.1%</span></div>
+    <div class="seg-stat"><span>Click rate</span><span class="seg-val good">3.3%</span></div>
+    <div class="seg-stat"><span>Click-to-open</span><span class="seg-val good">19.2%</span></div>
+    <div class="seg-stat"><span>Bounce rate</span><span class="seg-val good">0.31%</span></div>
+    <div class="seg-stat"><span>Unsubscribe</span><span class="seg-val good">0.04%</span></div>
+    <div class="seg-stat"><span>Abuse reports</span><span class="seg-val good">0</span></div>
+    <div style="margin-top:8px;font-size:11px;color:#0f6e56;background:#e1f5ee;padding:5px 8px;border-radius:6px">✓ Healthy — your most engaged audience</div>
+  </div>
+  <div class="seg-card s2">
+    <div class="seg-name">One-Time Donors ⚠</div>
+    <div class="seg-stat"><span>Sent</span><span class="seg-val">~1,372</span></div>
+    <div class="seg-stat"><span>Open rate</span><span class="seg-val warn">9.0%</span></div>
+    <div class="seg-stat"><span>Click rate</span><span class="seg-val warn">1.0%</span></div>
+    <div class="seg-stat"><span>Click-to-open</span><span class="seg-val">11.5%</span></div>
+    <div class="seg-stat"><span>Bounce rate</span><span class="seg-val warn">1.0%</span></div>
+    <div class="seg-stat"><span>Unsubscribe</span><span class="seg-val warn">0.52%</span></div>
+    <div class="seg-stat"><span>Abuse reports</span><span class="seg-val warn">1</span></div>
+    <div style="margin-top:8px;font-size:11px;color:#993c1d;background:#faece7;padding:5px 8px;border-radius:6px">⚠ Re-engage or suppress before next send</div>
+  </div>
+  <div class="seg-card s3">
+    <div class="seg-name">Newsletter Only</div>
+    <div class="seg-stat"><span>Sent</span><span class="seg-val">~6,330</span></div>
+    <div class="seg-stat"><span>Open rate</span><span class="seg-val ok">9.7%</span></div>
+    <div class="seg-stat"><span>Click rate</span><span class="seg-val ok">0.87%</span></div>
+    <div class="seg-stat"><span>Click-to-open</span><span class="seg-val ok">8.9%</span></div>
+    <div class="seg-stat"><span>Bounce rate</span><span class="seg-val warn">1.4%</span></div>
+    <div class="seg-stat"><span>Unsubscribe</span><span class="seg-val">0.21%</span></div>
+    <div class="seg-stat"><span>Abuse reports</span><span class="seg-val good">0</span></div>
+    <div style="margin-top:8px;font-size:11px;color:#185fa5;background:#e6f1fb;padding:5px 8px;border-radius:6px">⚠ Clean bounces — 90 hard bounces need removal</div>
+  </div>
+</div>
+
+<!-- Segment chart -->
+<div class="card">
+  <div class="card-title">Segment comparison — open rate, click rate, bounce rate</div>
+  <div style="position:relative;width:100%;height:220px">
+    <canvas id="segChart" role="img" aria-label="Bar chart comparing open rate, click rate, and bounce rate across 3 segments">Segment 1: 17.1% open, 3.3% click, 0.31% bounce. Segment 2: 9% open, 1% click, 1% bounce. Segment 3: 9.7% open, 0.87% click, 1.4% bounce.</canvas>
+  </div>
+</div>
+
+<!-- Bot vs Human Analysis -->
+<p class="section-title">Bot vs human analysis — June 5 Mailchimp send</p>
+
+<div style="background:#e1f5ee;border:1px solid #9fe1cb;border-radius:10px;padding:1rem 1.25rem;margin-bottom:1rem">
+  <h3 style="font-size:13px;font-weight:500;color:#0f6e56;margin-bottom:5px">✓ Key finding: Mailchimp's reported open rates already exclude bots — and click data is ~95% human</h3>
+  <p style="font-size:13px;color:#0f6e56;line-height:1.65">The analysis below shows what's happening behind Mailchimp's filtered numbers. Bot/MPP traffic accounts for 55–66% of all open events across segments — but Mailchimp already removed these before calculating the rates you see. The 17.1%, 9.0%, and 9.7% open rates are real human engagement. Clicks are even cleaner: 94–97% of all clicks were human, confirming that <strong style="font-weight:500">your click data from Squarespace was largely accurate all along</strong>. It was only opens that were inflated.</p>
+</div>
+
+<div class="seg-grid" style="margin-bottom:1rem">
+  <div class="seg-card s1">
+    <div class="seg-name">Recurring Donors — opens breakdown</div>
+    <div style="position:relative;width:100%;height:130px;margin-bottom:10px">
+      <canvas id="botChart1" role="img" aria-label="Donut chart: 45.1% human opens, 54.9% bot opens">639 human (45.1%), 778 bot (54.9%)</canvas>
+    </div>
+    <div class="seg-stat"><span>Human opens</span><span class="seg-val good">639 (45.1%)</span></div>
+    <div class="seg-stat"><span>Bot/MPP opens</span><span class="seg-val warn">778 (54.9%)</span></div>
+    <div class="seg-stat" style="margin-top:8px;padding-top:8px;border-top:0.5px solid rgba(0,0,0,0.08)"><span>Human clicks</span><span class="seg-val good">107 (94.7%)</span></div>
+    <div class="seg-stat"><span>Bot clicks</span><span class="seg-val">6 (5.3%)</span></div>
+  </div>
+  <div class="seg-card s2">
+    <div class="seg-name">One-Time Donors — opens breakdown</div>
+    <div style="position:relative;width:100%;height:130px;margin-bottom:10px">
+      <canvas id="botChart2" role="img" aria-label="Donut chart: 34% human opens, 66% bot opens">185 human (38%), 300 bot (62%)</canvas>
+    </div>
+    <div class="seg-stat"><span>Human opens</span><span class="seg-val good">185 total (122 unique)</span></div>
+    <div class="seg-stat"><span>Bot/Proxy opens</span><span class="seg-val warn">300 total (237 unique)</span></div>
+    <div class="seg-stat" style="margin-top:8px;padding-top:8px;border-top:0.5px solid rgba(0,0,0,0.08)"><span>Human clicks</span><span class="seg-val good">15 (14 unique)</span></div>
+    <div class="seg-stat"><span>Bot clicks</span><span class="seg-val">1 (0 unique)</span></div>
+  </div>
+  <div class="seg-card s3">
+    <div class="seg-name">Newsletter Only — opens breakdown</div>
+    <div style="position:relative;width:100%;height:130px;margin-bottom:10px">
+      <canvas id="botChart3" role="img" aria-label="Donut chart: 35% human opens, 65% bot opens">606 human (34.9%), 1128 bot (65.1%)</canvas>
+    </div>
+    <div class="seg-stat"><span>Human opens</span><span class="seg-val good">606 (9.7% of sent)</span></div>
+    <div class="seg-stat"><span>Bot/Proxy opens</span><span class="seg-val warn">1,128 (18.1% of sent)</span></div>
+    <div class="seg-stat" style="margin-top:8px;padding-top:8px;border-top:0.5px solid rgba(0,0,0,0.08)"><span>Human clicks</span><span class="seg-val good">54 (0.87%)</span></div>
+    <div class="seg-stat"><span>Bot clicks</span><span class="seg-val">2 (0.03%)</span></div>
+  </div>
+</div>
+
+<!-- Bot vs Human summary chart -->
+<div class="card">
+  <div class="card-title">Total open events across all segments — human vs bot/MPP</div>
+  <div style="position:relative;width:100%;height:200px">
+    <canvas id="botSummaryChart" role="img" aria-label="Stacked bar chart showing human vs bot open events per segment">Seg 1: 639 human + 778 bot. Seg 2: 185 human + 300 bot. Seg 3: 606 human + 1128 bot.</canvas>
+  </div>
+  <div style="margin-top:1rem;padding-top:1rem;border-top:0.5px solid rgba(0,0,0,0.08);display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center">
+    <div><div style="font-size:11px;color:#888;margin-bottom:3px">Total human open events</div><div style="font-size:20px;font-weight:500;color:#1D9E75">1,430</div></div>
+    <div><div style="font-size:11px;color:#888;margin-bottom:3px">Total bot/MPP open events</div><div style="font-size:20px;font-weight:500;color:#D85A30">2,206</div></div>
+    <div><div style="font-size:11px;color:#888;margin-bottom:3px">Total human clicks</div><div style="font-size:20px;font-weight:500;color:#1D9E75">176 (95.7% of all clicks)</div></div>
+  </div>
+</div>
+
+<!-- Squarespace restatement -->
+<div class="card">
+  <div class="card-title">What the Squarespace open rates actually were — restated</div>
+  <p style="font-size:13px;color:#555;line-height:1.65;margin-bottom:1rem">Using the ~60% bot inflation rate confirmed by Mailchimp's analysis, the Squarespace historical open rates can be restated as approximate real human engagement:</p>
+  <div style="position:relative;width:100%;height:200px">
+    <canvas id="restatedChart" role="img" aria-label="Bar chart comparing Squarespace reported vs estimated real open rates">Squarespace inflated open rates shown alongside estimated real rates.</canvas>
+  </div>
+  <p style="font-size:11px;color:#aaa;margin-top:8px">* Estimated real rate = reported rate × 0.40 (based on ~60% bot inflation confirmed by Mailchimp). Actual inflation varied by campaign.</p>
+</div>
+
+<!-- Bounce alert -->
+<div class="alert-warn" style="margin-bottom:1rem">
+  <h3>⚠ Bounce rates require action before next send</h3>
+  <p>Segments 2 and 3 have bounce rates of 1.0% and 1.4% respectively. Mailchimp flags accounts above 2% and can suspend sending. The 90 hard bounces in Segment 3 should be removed immediately. Segment 2's 1 abuse report is also a warning signal — a pattern of abuse reports can damage your sender reputation with email providers like Gmail and Outlook, causing future emails to land in spam.</p>
+</div>
+
+<!-- Platform comparison -->
+<p class="section-title">Platform comparison — Squarespace vs Mailchimp</p>
+<div class="platform-grid">
+  <div class="platform-card sq">
+    <h4>Squarespace (historical — inflated)</h4>
+    <div class="pstat"><span>Avg open rate</span><span class="pval" style="color:#e2b53a">~40.6%</span></div>
+    <div class="pstat"><span>Avg click rate</span><span class="pval" style="color:#e2b53a">~2.9%</span></div>
+    <div class="pstat"><span>MPP / bot filtering</span><span class="pval" style="color:#c0392b">None</span></div>
+    <div class="pstat"><span>What it shows</span><span class="pval" style="color:#c0392b">Inflated vanity numbers</span></div>
+  </div>
+  <div class="platform-card mc">
+    <h4>Mailchimp (Jun 5 send — accurate)</h4>
+    <div class="pstat"><span>Seg 1 open rate (core)</span><span class="pval" style="color:#239ab4">17.1%</span></div>
+    <div class="pstat"><span>Seg 1 click rate</span><span class="pval" style="color:#239ab4">3.3%</span></div>
+    <div class="pstat"><span>MPP / bot filtering</span><span class="pval" style="color:#1D9E75">Yes</span></div>
+    <div class="pstat"><span>What it shows</span><span class="pval" style="color:#1D9E75">Real human engagement</span></div>
+  </div>
+</div>
+
+<!-- Historical charts -->
+<p class="section-title">Historical Squarespace data — 20 campaigns</p>
+
+<div class="metric-grid" style="margin-bottom:1rem">
+  <div class="metric">
+    <div class="metric-label">List growth</div>
+    <div class="metric-value">+23%</div>
+    <div class="metric-sub">8,386 → 10,338</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Avg open rate (inflated)</div>
+    <div class="metric-value">40.6%</div>
+    <div class="metric-sub warn">MPP-inflated — not real</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Avg click rate</div>
+    <div class="metric-value">2.9%</div>
+    <div class="metric-sub">More reliable than opens</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Top content type</div>
+    <div class="metric-value" style="font-size:16px">"By the Numbers"</div>
+    <div class="metric-sub good">Consistently #1 or #2 clicked</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Subscriber list growth (Squarespace era)</div>
+  <div style="position:relative;width:100%;height:160px">
+    <canvas id="listChart" role="img" aria-label="Line chart showing email list growth from 8,386 to 10,338">Grew from 8,386 to 10,338 subscribers.</canvas>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Open rate & click rate per campaign — Squarespace (note: open rates inflated ~2–3x by Apple MPP)</div>
+  <div class="legend">
+    <span class="ld"><span class="lb" style="background:#1D9E75"></span>Open rate (left axis, inflated)</span>
+    <span class="ld"><span class="lb" style="background:#D85A30;"></span>Click rate (right axis, more reliable)</span>
+  </div>
+  <div style="position:relative;width:100%;height:240px">
+    <canvas id="engChart" role="img" aria-label="Dual axis line chart of open and click rates across 20 campaigns">Open rates range 34-47% (inflated). Click rates range 2-5%.</canvas>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Absolute opens & clicks per campaign</div>
+  <div class="legend">
+    <span class="ld"><span class="lb-sq" style="background:rgba(29,158,117,0.45);border:1px solid #1D9E75"></span>Opens</span>
+    <span class="ld"><span class="lb-sq" style="background:rgba(216,90,48,0.45);border:1px solid #D85A30"></span>Clicks</span>
+  </div>
+  <div style="position:relative;width:100%;height:220px">
+    <canvas id="absChart" role="img" aria-label="Bar chart of absolute opens and clicks per campaign">Opens range 3,500–4,800. Clicks range 200–480.</canvas>
+  </div>
+</div>
+
+<!-- Click breakdown -->
+<p class="section-title">What they clicked on</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1rem">
+  <div class="card" style="margin-bottom:0">
+    <div class="card-title">Click distribution by content type</div>
+    <div style="position:relative;width:100%;height:220px">
+      <canvas id="clickTypeChart" role="img" aria-label="Doughnut chart of click types">Field stories 42%, By the Numbers stats 32%, Video 12%, Homepage 10%, Social 4%.</canvas>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:0">
+    <div class="card-title">Jun 5 Mailchimp send — top links clicked</div>
+    <table class="data-table">
+      <thead><tr><th>Link</th><th>Clicks</th><th>Share</th></tr></thead>
+      <tbody>
+        <tr><td>YouTube video</td><td>153</td><td>
+          <div style="display:flex;align-items:center;gap:6px"><div style="height:6px;background:#BA7517;border-radius:3px;width:85%"></div>~85%</div>
+        </td></tr>
+        <tr><td>strongholdrescue.org/updates/</td><td>30</td><td>
+          <div style="display:flex;align-items:center;gap:6px"><div style="height:6px;background:#1D9E75;border-radius:3px;width:17%"></div>~14%</div>
+        </td></tr>
+        <tr><td>strongholdrescue.org/</td><td>33</td><td>
+          <div style="display:flex;align-items:center;gap:6px"><div style="height:6px;background:#888780;border-radius:3px;width:10%"></div>~10%</div>
+        </td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:1rem;font-size:12px;color:#555;line-height:1.6">
+      <strong style="font-weight:500">Note:</strong> YouTube dominated all 3 segments (~80–86% of clicks). This is a strong signal — video content drives action across your entire list, not just engaged subscribers.
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Top clicked content per Squarespace campaign</div>
+  <table class="data-table">
+    <thead><tr><th>Campaign</th><th>Top link</th><th>Type</th><th>2nd link</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>Malawi Field Report (Nov '24)</td><td>Medical training for park rangers</td><td><span class="tag tag-story">Story</span></td><td>Homepage</td><td><span class="tag tag-home">Home</span></td></tr>
+      <tr><td>Burma Army POW (Oct '25)</td><td>Burma army interviews</td><td><span class="tag tag-story">Story</span></td><td>By the Numbers Sept</td><td><span class="tag tag-stats">Stats</span></td></tr>
+      <tr><td>Aug Newsletter (Sep '25)</td><td>Delivering aid field hospital</td><td><span class="tag tag-story">Story</span></td><td>By the Numbers June</td><td><span class="tag tag-stats">Stats</span></td></tr>
+      <tr><td>Feb Newsletter (Mar '24)</td><td>Ambulance mgr hit by airstrike</td><td><span class="tag tag-story">Story</span></td><td>Feb ambulance update</td><td><span class="tag tag-stats">Stats</span></td></tr>
+      <tr><td>Emergency Aid Clinic (May '25)</td><td>By the Numbers April</td><td><span class="tag tag-stats">Stats</span></td><td>Delivering aid to hospital</td><td><span class="tag tag-story">Story</span></td></tr>
+      <tr><td>Supply Run Video (Jun '25)</td><td>Supply run video</td><td><span class="tag tag-video">Video</span></td><td>YouTube direct link</td><td><span class="tag tag-video">Video</span></td></tr>
+      <tr><td>July Ambulance Report (Aug '25)</td><td>Clearing The Way video</td><td><span class="tag tag-video">Video</span></td><td>By the Numbers July</td><td><span class="tag tag-stats">Stats</span></td></tr>
+      <tr><td>Oct Ambulance Data (Nov '25)</td><td>By the Numbers Oct</td><td><span class="tag tag-stats">Stats</span></td><td>Field blood transfusion</td><td><span class="tag tag-story">Story</span></td></tr>
+      <tr><td>Jan Field Update (Feb '26)</td><td>By the Numbers January</td><td><span class="tag tag-stats">Stats</span></td><td>Focal ambulance maint.</td><td><span class="tag tag-story">Story</span></td></tr>
+      <tr><td>Year of Impact (Jan '26)</td><td>By the Numbers December</td><td><span class="tag tag-stats">Stats</span></td><td>Homepage</td><td><span class="tag tag-home">Home</span></td></tr>
+      <tr><td>Video Updates (Oct '24)</td><td>Stronghold in Burma</td><td><span class="tag tag-story">Story</span></td><td>Building Bridges</td><td><span class="tag tag-story">Story</span></td></tr>
+      <tr><td>Boat Ambulance (Dec '24)</td><td>Boat ambulance story</td><td><span class="tag tag-story">Story</span></td><td>Homepage</td><td><span class="tag tag-home">Home</span></td></tr>
+      <tr><td>Building Bridges (Jun '24)</td><td>Building bridges rainy season</td><td><span class="tag tag-story">Story</span></td><td>Homepage</td><td><span class="tag tag-home">Home</span></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<footer>Stronghold Rescue &amp; Relief · Email Performance Dashboard · Generated June 2026 · Open this file in Chrome or Safari to view charts</footer>
+
+<script>
+const campaigns = [
+  {l:"Mar '24",s:8386,o:46,c:4,t:"Feb Newsletter"},
+  {l:"Jun '24",s:8752,o:40,c:3,t:"Building Bridges"},
+  {l:"Oct '24",s:9525,o:44,c:4,t:"Video Updates"},
+  {l:"Nov '24",s:9643,o:45,c:5,t:"Malawi Field Report"},
+  {l:"Dec '24",s:9758,o:40,c:3,t:"Boat Ambulance"},
+  {l:"Jan '25",s:10013,o:45,c:3,t:"Ambulance Fleet"},
+  {l:"Feb '25",s:10040,o:40,c:2,t:"Lifeline for Mothers"},
+  {l:"Mar '25",s:10051,o:40,c:2,t:"Honoring Our Elders"},
+  {l:"May '25",s:10085,o:41,c:3,t:"Emergency Aid Clinic"},
+  {l:"Jun '25",s:10079,o:39,c:4,t:"Supply Run Video"},
+  {l:"Aug 8 '25",s:10087,o:39,c:3,t:"Clearing The Way"},
+  {l:"Aug 13 '25",s:10075,o:43,c:3,t:"July Ambulance Report"},
+  {l:"Sep '25",s:10078,o:42,c:4,t:"Aug Newsletter"},
+  {l:"Oct '25",s:10194,o:37,c:2,t:"Burma Army POW"},
+  {l:"Nov '25",s:10288,o:34,c:3,t:"Oct Ambulance Data"},
+  {l:"Dec '25",s:10289,o:39,c:2,t:"Operator's Journey"},
+  {l:"Jan '26",s:10300,o:47,c:2,t:"Year of Impact"},
+  {l:"Feb '26",s:10178,o:36,c:2,t:"Jan Field Update"},
+  {l:"Mar '26",s:10318,o:42,c:2,t:"Feb Field Update"},
+  {l:"Apr '26",s:10338,o:34,c:2,t:"Blood Donors Network"}
+];
+const lbls = campaigns.map(e => e.l);
+const gc = 'rgba(0,0,0,0.06)';
+const tc = 'rgba(0,0,0,0.38)';
+const tip = (fn) => ({ callbacks: { title: ctx => campaigns[ctx[0].dataIndex].t, label: fn } });
+
+// Segment chart
+new Chart(document.getElementById('segChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Open rate', 'Click rate', 'Bounce rate'],
+    datasets: [
+      { label: 'Recurring Donors', data: [17.1, 3.3, 0.31], backgroundColor: 'rgba(29,158,117,0.6)', borderColor: '#1D9E75', borderWidth: 1.5 },
+      { label: 'One-Time Donors', data: [9.0, 1.0, 1.0], backgroundColor: 'rgba(216,90,48,0.6)', borderColor: '#D85A30', borderWidth: 1.5 },
+      { label: 'Newsletter Only', data: [9.7, 0.87, 1.4], backgroundColor: 'rgba(55,138,221,0.6)', borderColor: '#378ADD', borderWidth: 1.5 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 16, usePointStyle: true, pointStyleWidth: 10 } },
+      tooltip: { callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.raw + '%' } }
+    },
+    scales: {
+      x: { grid: { color: gc }, ticks: { color: tc, font: { size: 12 } } },
+      y: { grid: { color: gc }, ticks: { color: tc, font: { size: 11 }, callback: v => v + '%' } }
+    }
+  }
+});
+
+// List growth
+new Chart(document.getElementById('listChart'), {
+  type: 'line',
+  data: { labels: lbls, datasets: [{ data: campaigns.map(e=>e.s), fill: true, backgroundColor: 'rgba(55,138,221,0.08)', borderColor: '#378ADD', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#378ADD', tension: 0.35 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, ...tip(ctx => ' ' + ctx.raw.toLocaleString() + ' subscribers') },
+    scales: {
+      x: { grid: { color: gc }, ticks: { color: tc, font: { size: 10 }, autoSkip: true, maxRotation: 45 } },
+      y: { grid: { color: gc }, ticks: { color: tc, font: { size: 11 }, callback: v => v.toLocaleString() }, min: 8000, max: 11000 }
+    }
+  }
+});
+
+// Engagement rates
+new Chart(document.getElementById('engChart'), {
+  type: 'line',
+  data: { labels: lbls, datasets: [
+    { label: 'Open rate', data: campaigns.map(e=>e.o), borderColor: '#1D9E75', backgroundColor: 'transparent', borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: '#1D9E75', tension: 0.3, yAxisID: 'y' },
+    { label: 'Click rate', data: campaigns.map(e=>e.c), borderColor: '#D85A30', backgroundColor: 'transparent', borderWidth: 2, borderDash: [5,4], pointRadius: 4, pointStyle: 'rectRot', pointBackgroundColor: '#D85A30', tension: 0.3, yAxisID: 'y2' }
+  ]},
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { display: false }, tooltip: { callbacks: { title: ctx => campaigns[ctx[0].dataIndex].t, label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.raw + '%' } } },
+    scales: {
+      x: { grid: { color: gc }, ticks: { color: tc, font: { size: 10 }, autoSkip: true, maxRotation: 45 } },
+      y: { position: 'left', grid: { color: gc }, ticks: { color: '#1D9E75', font: { size: 11 }, callback: v => v + '%' }, min: 25, max: 55, title: { display: true, text: 'Open %', color: '#1D9E75', font: { size: 11 } } },
+      y2: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#D85A30', font: { size: 11 }, callback: v => v + '%' }, min: 0, max: 8, title: { display: true, text: 'Click %', color: '#D85A30', font: { size: 11 } } }
+    }
+  }
+});
+
+// Absolute opens & clicks
+new Chart(document.getElementById('absChart'), {
+  type: 'bar',
+  data: { labels: lbls, datasets: [
+    { label: 'Opens', data: campaigns.map(e => Math.round(e.s * e.o / 100)), backgroundColor: 'rgba(29,158,117,0.45)', borderColor: '#1D9E75', borderWidth: 1 },
+    { label: 'Clicks', data: campaigns.map(e => Math.round(e.s * e.c / 100)), backgroundColor: 'rgba(216,90,48,0.5)', borderColor: '#D85A30', borderWidth: 1 }
+  ]},
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, ...tip(ctx => ' ' + ctx.dataset.label + ': ' + ctx.raw.toLocaleString()) },
+    scales: {
+      x: { grid: { color: gc }, ticks: { color: tc, font: { size: 10 }, autoSkip: true, maxRotation: 45 } },
+      y: { grid: { color: gc }, ticks: { color: tc, font: { size: 11 }, callback: v => v.toLocaleString() } }
+    }
+  }
+});
+
+// Bot vs human donut charts
+const botColors = ['#1D9E75','#D85A30'];
+const botBorder = ['#fff','#fff'];
+const botOpts = (human, bot) => ({
+  type: 'doughnut',
+  data: { labels: ['Human opens','Bot/MPP opens'], datasets: [{ data: [human, bot], backgroundColor: botColors, borderWidth: 2, borderColor: botBorder }] },
+  options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.raw.toLocaleString() } } } }
+});
+new Chart(document.getElementById('botChart1'), botOpts(639, 778));
+new Chart(document.getElementById('botChart2'), botOpts(185, 300));
+new Chart(document.getElementById('botChart3'), botOpts(606, 1128));
+
+// Bot vs human summary stacked bar
+new Chart(document.getElementById('botSummaryChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Recurring Donors', 'One-Time Donors', 'Newsletter Only'],
+    datasets: [
+      { label: 'Human opens', data: [639, 185, 606], backgroundColor: 'rgba(29,158,117,0.7)', borderColor: '#1D9E75', borderWidth: 1 },
+      { label: 'Bot/MPP opens', data: [778, 300, 1128], backgroundColor: 'rgba(216,90,48,0.55)', borderColor: '#D85A30', borderWidth: 1 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 14, usePointStyle: true, pointStyleWidth: 10 } }, tooltip: { mode: 'index' } },
+    scales: {
+      x: { stacked: true, grid: { color: gc }, ticks: { color: tc, font: { size: 11 } } },
+      y: { stacked: true, grid: { color: gc }, ticks: { color: tc, font: { size: 11 }, callback: v => v.toLocaleString() } }
+    }
+  }
+});
+
+// Squarespace restated open rates
+const sqLabels = campaigns.map(e => e.l);
+new Chart(document.getElementById('restatedChart'), {
+  type: 'bar',
+  data: {
+    labels: sqLabels,
+    datasets: [
+      { label: 'Squarespace reported (inflated)', data: campaigns.map(e => e.o), backgroundColor: 'rgba(226,181,58,0.5)', borderColor: '#e2b53a', borderWidth: 1 },
+      { label: 'Estimated real human rate (×0.40)', data: campaigns.map(e => Math.round(e.o * 0.40 * 10)/10), backgroundColor: 'rgba(29,158,117,0.55)', borderColor: '#1D9E75', borderWidth: 1 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 14, usePointStyle: true, pointStyleWidth: 10 } },
+      tooltip: { callbacks: { title: ctx => campaigns[ctx[0].dataIndex].t, label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.raw + '%' } }
+    },
+    scales: {
+      x: { grid: { color: gc }, ticks: { color: tc, font: { size: 10 }, autoSkip: true, maxRotation: 45 } },
+      y: { grid: { color: gc }, ticks: { color: tc, font: { size: 11 }, callback: v => v + '%' }, max: 55 }
+    }
+  }
+});
+
+// Click type donut
+new Chart(document.getElementById('clickTypeChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Field stories / articles', '"By the Numbers" stats', 'Video links', 'Homepage', 'Social media'],
+    datasets: [{ data: [42, 32, 12, 10, 4], backgroundColor: ['#1D9E75','#378ADD','#BA7517','#888780','#D4537E'], borderWidth: 2, borderColor: '#fff' }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'right', labels: { font: { size: 11 }, padding: 12, usePointStyle: true, pointStyleWidth: 10 } },
+      tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.raw + '%' } }
+    }
+  }
+});
+</script>
+</body>
+</html>
